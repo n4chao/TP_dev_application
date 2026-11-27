@@ -1,0 +1,15 @@
+{
+  "name": "ai-incident-lab",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "migrate": "npx knex migrate:latest",
+    "seed": "npx knex seed:run"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "knex": "^3.1.0",
+    "sqlite3": "^5.1.7"
+  }
+}

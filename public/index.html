@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Incident Lab</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+</head>
+<body>
+  <section class="section">
+    <div class="container">
+      <h1 class="title has-text-centered has-text-link">AI INCIDENT LAB</h1>
+
+      <!-- Zone d'alertes -->
+      <div id="alert-box" class="notification is-danger is-hidden">
+        <button class="delete" onclick="hideAlert()"></button>
+        <span id="alert-msg"></span>
+      </div>
+
+      <!-- Onglets -->
+      <div class="tabs is-boxed">
+        <ul>
+          <li class="is-active" id="tab-incidents"><a onclick="switchTab('incidents')">Gestion des Incidents</a></li>
+          <li id="tab-equipements"><a onclick="switchTab('equipements')">Gestion des Équipements</a></li>
+        </ul>
+      </div>
+
+      <!-- SECTION INCIDENTS -->
+      <div id="section-incidents">
+        <div class="box">
+          <h2 class="subtitle" id="form-incident-title">Ajouter un incident</h2>
+          <form id="form-incident">
+            <input type="hidden" id="inc-id">
+            <div class="columns">
+              <div class="column">
+                <label class="label">Titre</label>
+                <input class="input" type="text" id="inc-titre" required>
+              </div>
+              <div class="column">
+                <label class="label">Équipement</label>
+                <div class="select is-fullwidth">
+                  <select id="inc-equipement" required></select>
+                </div>
+              </div>
+              <div class="column">
+                <label class="label">Date</label>
+                <input class="input" type="date" id="inc-date" required>
+              </div>
+            </div>
+            <div class="columns">
+              <div class="column">
+                <label class="label">Catégorie</label>
+                <div class="select is-fullwidth">
+                  <select id="inc-categorie">
+                    <option value="Réseau">Réseau</option>
+                    <option value="Serveur">Serveur</option>
+                    <option value="Matériel">Matériel</option>
+                    <option value="Application">Application</option>
+                    <option value="Base de données">Base de données</option>
+                    <option value="Système">Système</option>
+                  </select>
+                </div>
+              </div>
+              <div class="column">
+                <label class="label">Priorité</label>
+                <div class="select is-fullwidth">
+                  <select id="inc-priorite">
+                    <option value="faible">Faible</option>
+                    <option value="moyen">Moyen</option>
+                    <option value="haute">Haute</option>
+                  </select>
+                </div>
+              </div>
+              <div class="column">
+                <label class="label">Statut</label>
+                <div class="select is-fullwidth">
+                  <select id="inc-statut">
+                    <option value="NOUVEAU">NOUVEAU</option>
+                    <option value="EN ANALYSE">EN ANALYSE</option>
+                    <option value="RÉSOLU">RÉSOLU</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label">Description</label>
+              <textarea class="textarea" id="inc-description" rows="2" required></textarea>
+            </div>
+            <button type="submit" class="button is-link">Enregistrer</button>
+            <button type="button" class="button is-light" onclick="resetIncidentForm()">Annuler</button>
+          </form>
+        </div>
+
+        <!-- Filtres Incidents -->
+        <div class="box">
+          <div class="columns">
+            <div class="column">
+              <div class="select is-fullwidth">
+                <select id="filtre-statut" onchange="chargerIncidents()">
+                  <option value="">Tous les statuts</option>
+                  <option value="NOUVEAU">NOUVEAU</option>
+                  <option value="EN ANALYSE">EN ANALYSE</option>
+                  <option value="RÉSOLU">RÉSOLU</option>
+                </select>
+              </div>
+            </div>
+            <div class="column">
+              <div class="select is-fullwidth">
+                <select id="filtre-priorite" onchange="chargerIncidents()">
+                  <option value="">Toutes les priorités</option>
+                  <option value="faible">Faible</option>
+                  <option value="moyen">Moyen</option>
+                  <option value="haute">Haute</option>
+                </select>
+              </div>
+            </div>
+            <div class="column">
+              <div class="select is-fullwidth">
+                <select id="filtre-categorie" onchange="chargerIncidents()">
+                  <option value="">Toutes les catégories</option>
+                  <option value="Réseau">Réseau</option>
+                  <option value="Serveur">Serveur</option>
+                  <option value="Matériel">Matériel</option>
+                  <option value="Application">Application</option>
+                  <option value="Base de données">Base de données</option>
+                  <option value="Système">Système</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <table class="table is-fullwidth is-striped">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Titre</th>
+                <th>Équipement</th>
+                <th>Catégorie</th>
+                <th>Priorité</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="liste-incidents"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECTION ÉQUIPEMENTS -->
+      <div id="section-equipements" class="is-hidden">
+        <div class="box">
+          <h2 class="subtitle" id="form-equip-title">Ajouter un équipement</h2>
+          <form id="form-equipement">
+            <input type="hidden" id="eq-id">
+            <div class="columns">
+              <div class="column"><input class="input" type="text" id="eq-nom" placeholder="Nom (ex: SRV-01)" required></div>
+              <div class="column"><input class="input" type="text" id="eq-type" placeholder="Type (ex: Serveur)" required></div>
+              <div class="column"><input class="input" type="text" id="eq-ip" placeholder="Adresse IP" required></div>
+              <div class="column"><input class="input" type="text" id="eq-os" placeholder="Système d'exploitation" required></div>
+              <div class="column"><input class="input" type="text" id="eq-local" placeholder="Localisation"></div>
+            </div>
+            <button type="submit" class="button is-link">Enregistrer</button>
+            <button type="button" class="button is-light" onclick="resetEquipForm()">Annuler</button>
+          </form>
+        </div>
+
+        <div class="box">
+          <div class="field">
+            <input class="input" type="text" id="recherche-equipement" placeholder="Rechercher par nom, IP ou local..." oninput="chargerEquipements()">
+          </div>
+          <table class="table is-fullwidth is-striped">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nom</th>
+                <th>Type</th>
+                <th>IP</th>
+                <th>OS</th>
+                <th>Local</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="liste-equipements"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

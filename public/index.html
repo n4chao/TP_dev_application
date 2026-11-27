@@ -16,16 +16,21 @@
         <button class="delete" onclick="hideAlert()"></button>
         <span id="alert-msg"></span>
       </div>
+      <div id="success-box" class="notification is-success is-hidden">
+        <button class="delete" onclick="hideSuccess()"></button>
+        <span id="success-msg"></span>
+      </div>
 
       <!-- Onglets -->
       <div class="tabs is-boxed">
         <ul>
           <li class="is-active" id="tab-incidents"><a onclick="switchTab('incidents')">Gestion des Incidents</a></li>
           <li id="tab-equipements"><a onclick="switchTab('equipements')">Gestion des Équipements</a></li>
+          <li id="tab-historique"><a onclick="switchTab('historique')">Historique des Analyses IA</a></li>
         </ul>
       </div>
 
-      <!-- SECTION INCIDENTS -->
+      <!-- ==================== SECTION INCIDENTS ==================== -->
       <div id="section-incidents">
         <div class="box">
           <h2 class="subtitle" id="form-incident-title">Ajouter un incident</h2>
@@ -91,7 +96,7 @@
           </form>
         </div>
 
-        <!-- Filtres Incidents -->
+        <!-- Filtres & Liste Incidents -->
         <div class="box">
           <div class="columns">
             <div class="column">
@@ -144,9 +149,150 @@
             <tbody id="liste-incidents"></tbody>
           </table>
         </div>
+
+        <!-- PANNEAU ANALYSE IA & COMPARAISON TECHNICIEN VS IA -->
+        <div id="panneau-ia" class="box has-background-light is-hidden">
+          <div class="level">
+            <div class="level-left">
+              <h2 class="title is-4" id="ia-incident-titre">Fiche de l'incident</h2>
+            </div>
+            <div class="level-right">
+              <button class="button is-small is-light" onclick="fermerPanneauIA()">Fermer</button>
+            </div>
+          </div>
+          <p id="ia-incident-desc" class="mb-4"></p>
+
+          <!-- ÉTAPE 1 : Choix initial du technicien -->
+          <div class="box">
+            <h3 class="subtitle is-5">1. Analyse initiale du technicien (avant IA)</h3>
+            <div class="columns">
+              <div class="column">
+                <label class="label">Catégorie initiale</label>
+                <div class="select is-fullwidth">
+                  <select id="tech-categorie">
+                    <option value="Réseau">Réseau</option>
+                    <option value="Serveur">Serveur</option>
+                    <option value="Matériel">Matériel</option>
+                    <option value="Application">Application</option>
+                    <option value="Base de données">Base de données</option>
+                    <option value="Système">Système</option>
+                  </select>
+                </div>
+              </div>
+              <div class="column">
+                <label class="label">Priorité initiale</label>
+                <div class="select is-fullwidth">
+                  <select id="tech-priorite">
+                    <option value="faible">Faible</option>
+                    <option value="moyen">Moyen</option>
+                    <option value="haute">Haute</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label">Justification initiale du technicien</label>
+              <textarea class="textarea" id="tech-justification" rows="2" placeholder="Expliquez brièvement votre choix selon les faits et la grille de priorité..."></textarea>
+            </div>
+            <button type="button" id="btn-lancer-ia" class="button is-primary" onclick="demanderAnalyseIA()">
+              Analyser avec Gemini AI
+            </button>
+          </div>
+
+          <!-- ÉTAPE 2 : Résultat IA, Comparaison & Décision Finale -->
+          <div id="zone-resultat-ia" class="is-hidden">
+            <div class="columns">
+              <!-- Colonne Gauche : Suggestion IA + Tableau Comparatif -->
+              <div class="column is-7">
+                <div class="box">
+                  <h3 class="subtitle is-5">2. Comparaison : Technicien vs Suggestion IA</h3>
+                  <table class="table is-fullwidth is-bordered">
+                    <thead>
+                      <tr>
+                        <th>Élément</th>
+                        <th>Choix du technicien</th>
+                        <th>Suggestion de l'IA</th>
+                        <th>Comparaison</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><strong>Catégorie</strong></td>
+                        <td id="comp-tech-cat"></td>
+                        <td id="comp-ia-cat"></td>
+                        <td id="comp-res-cat"></td>
+                      </tr>
+                      <tr>
+                        <td><strong>Priorité</strong></td>
+                        <td id="comp-tech-prio"></td>
+                        <td id="comp-ia-prio"></td>
+                        <td id="comp-res-prio"></td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <div class="content">
+                    <p><strong>Justification de l'IA :</strong> <span id="ia-justification"></span></p>
+                    <p><strong>Causes possibles :</strong></p>
+                    <ul id="ia-causes"></ul>
+                    <p><strong>Vérifications recommandées :</strong></p>
+                    <ul id="ia-verifications"></ul>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Colonne Droite : Décision finale -->
+              <div class="column is-5">
+                <div class="box">
+                  <h3 class="subtitle is-5">3. Décision finale</h3>
+                  <div class="field">
+                    <label class="label">Catégorie retenue</label>
+                    <div class="select is-fullwidth">
+                      <select id="dec-categorie">
+                        <option value="Réseau">Réseau</option>
+                        <option value="Serveur">Serveur</option>
+                        <option value="Matériel">Matériel</option>
+                        <option value="Application">Application</option>
+                        <option value="Base de données">Base de données</option>
+                        <option value="Système">Système</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label">Priorité retenue</label>
+                    <div class="select is-fullwidth">
+                      <select id="dec-priorite">
+                        <option value="faible">Faible</option>
+                        <option value="moyen">Moyen</option>
+                        <option value="haute">Haute</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label">Nouveau statut de l'incident</label>
+                    <div class="select is-fullwidth">
+                      <select id="dec-statut">
+                        <option value="EN ANALYSE">EN ANALYSE</option>
+                        <option value="RÉSOLU">RÉSOLU</option>
+                        <option value="NOUVEAU">NOUVEAU</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label">Justification de la décision finale</label>
+                    <textarea class="textarea" id="dec-justification" rows="3" placeholder="Expliquez pourquoi vous acceptez, corrigez ou rejetez la suggestion de l'IA..."></textarea>
+                  </div>
+                  <button type="button" class="button is-success is-fullwidth" onclick="enregistrerDecisionFinale()">
+                    Enregistrer la décision finale
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <!-- SECTION ÉQUIPEMENTS -->
+      <!-- ==================== SECTION ÉQUIPEMENTS ==================== -->
       <div id="section-equipements" class="is-hidden">
         <div class="box">
           <h2 class="subtitle" id="form-equip-title">Ajouter un équipement</h2>
@@ -182,6 +328,14 @@
             </thead>
             <tbody id="liste-equipements"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- ==================== SECTION HISTORIQUE ANALYSES ==================== -->
+      <div id="section-historique" class="is-hidden">
+        <div class="box">
+          <h2 class="subtitle">Historique des analyses IA (instantanés conservés)</h2>
+          <div id="liste-historique"></div>
         </div>
       </div>
     </div>

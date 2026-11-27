@@ -1,18 +1,38 @@
-// Navigation par onglets
+let incidentActuel = null;
+let derniereAnalyseIA = null;
+
+// ==================== NAVIGATION & ALERTES ====================
+
 function switchTab(tab) {
   document.getElementById('section-incidents').classList.toggle('is-hidden', tab !== 'incidents');
   document.getElementById('section-equipements').classList.toggle('is-hidden', tab !== 'equipements');
+  document.getElementById('section-historique').classList.toggle('is-hidden', tab !== 'historique');
+
   document.getElementById('tab-incidents').classList.toggle('is-active', tab === 'incidents');
   document.getElementById('tab-equipements').classList.toggle('is-active', tab === 'equipements');
+  document.getElementById('tab-historique').classList.toggle('is-active', tab === 'historique');
+
+  if (tab === 'historique') chargerHistorique();
 }
 
 function showAlert(msg) {
+  hideSuccess();
   document.getElementById('alert-msg').textContent = msg;
   document.getElementById('alert-box').classList.remove('is-hidden');
 }
 
 function hideAlert() {
   document.getElementById('alert-box').classList.add('is-hidden');
+}
+
+function showSuccess(msg) {
+  hideAlert();
+  document.getElementById('success-msg').textContent = msg;
+  document.getElementById('success-box').classList.remove('is-hidden');
+}
+
+function hideSuccess() {
+  document.getElementById('success-box').classList.add('is-hidden');
 }
 
 // ==================== GESTION DES ÉQUIPEMENTS ====================
@@ -58,20 +78,13 @@ document.getElementById('form-equipement').addEventListener('submit', async (e) 
     local: document.getElementById('eq-local').value
   };
 
-  const url = id ? `/equipements/${id}` : '/equipements';
-  const method = id ? 'PUT' : 'POST';
-
-  const res = await fetch(url, {
-    method,
+  const res = await fetch(id ? `/equipements/${id}` : '/equipements', {
+    method: id ? 'PUT' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
 
-  if (!res.ok) {
-    const err = await res.json();
-    return showAlert(err.error);
-  }
-
+  if (!res.ok) return showAlert((await res.json()).error);
   resetEquipForm();
   chargerEquipements();
 });
@@ -95,10 +108,7 @@ function resetEquipForm() {
 async function supprimerEquipement(id) {
   hideAlert();
   const res = await fetch(`/equipements/${id}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const err = await res.json();
-    return showAlert(err.error);
-  }
+  if (!res.ok) return showAlert((await res.json()).error);
   chargerEquipements();
 }
 
@@ -126,6 +136,7 @@ async function chargerIncidents() {
         <td><span class="tag is-info">${inc.priorite}</span></td>
         <td><span class="tag is-dark">${inc.statut}</span></td>
         <td>
+          <button class="button is-small is-primary" onclick='ouvrirPanneauIA(${JSON.stringify(inc)})'>Analyser IA</button>
           <button class="button is-small is-warning" onclick='editerIncident(${JSON.stringify(inc)})'>Modifier</button>
           <button class="button is-small is-danger" onclick="supprimerIncident(${inc.id})">Supprimer</button>
         </td>
@@ -148,20 +159,13 @@ document.getElementById('form-incident').addEventListener('submit', async (e) =>
     statut: document.getElementById('inc-statut').value
   };
 
-  const url = id ? `/incidents/${id}` : '/incidents';
-  const method = id ? 'PUT' : 'POST';
-
-  const res = await fetch(url, {
-    method,
+  const res = await fetch(id ? `/incidents/${id}` : '/incidents', {
+    method: id ? 'PUT' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
 
-  if (!res.ok) {
-    const err = await res.json();
-    return showAlert(err.error);
-  }
-
+  if (!res.ok) return showAlert((await res.json()).error);
   resetIncidentForm();
   chargerIncidents();
 });
@@ -187,13 +191,167 @@ function resetIncidentForm() {
 async function supprimerIncident(id) {
   hideAlert();
   const res = await fetch(`/incidents/${id}`, { method: 'DELETE' });
-  if (!res.ok) {
-    const err = await res.json();
-    return showAlert(err.error);
-  }
+  if (!res.ok) return showAlert((await res.json()).error);
   chargerIncidents();
 }
 
-// Initialisation au chargement
+// ==================== ANALYSE IA & COMPARAISON ====================
+
+function ouvrirPanneauIA(inc) {
+  hideAlert();
+  hideSuccess();
+  incidentActuel = inc;
+  derniereAnalyseIA = null;
+
+  document.getElementById('ia-incident-titre').textContent = `Fiche de l'incident #${inc.id} : ${inc.titre}`;
+  document.getElementById('ia-incident-desc').textContent = `Équipement : ${inc.equipement_nom} | Description : ${inc.description}`;
+
+  // Pré-remplir avec les valeurs actuelles de l'incident, mais laisser la justification à saisir
+  document.getElementById('tech-categorie').value = inc.categorie;
+  document.getElementById('tech-priorite').value = inc.priorite;
+  document.getElementById('tech-justification').value = '';
+  document.getElementById('dec-justification').value = '';
+
+  document.getElementById('zone-resultat-ia').classList.add('is-hidden');
+  document.getElementById('panneau-ia').classList.remove('is-hidden');
+  document.getElementById('panneau-ia').scrollIntoView({ behavior: 'smooth' });
+}
+
+function fermerPanneauIA() {
+  document.getElementById('panneau-ia').classList.add('is-hidden');
+}
+
+async function demanderAnalyseIA() {
+  hideAlert();
+  const tech_categorie = document.getElementById('tech-categorie').value;
+  const tech_priorite = document.getElementById('tech-priorite').value;
+  const tech_justification = document.getElementById('tech-justification').value;
+
+  const btn = document.getElementById('btn-lancer-ia');
+  btn.classList.add('is-loading');
+
+  try {
+    const res = await fetch(`/incidents/${incidentActuel.id}/analyse`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tech_categorie, tech_priorite, tech_justification })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      return showAlert(data.error);
+    }
+
+    derniereAnalyseIA = data;
+    const ia = data.ia;
+
+    // Tableau comparatif
+    document.getElementById('comp-tech-cat').textContent = tech_categorie;
+    document.getElementById('comp-ia-cat').textContent = ia.categorie;
+    document.getElementById('comp-res-cat').innerHTML =
+      tech_categorie === ia.categorie
+        ? '<span class="tag is-success">Identique</span>'
+        : '<span class="tag is-warning">Différente</span>';
+
+    document.getElementById('comp-tech-prio').textContent = tech_priorite;
+    document.getElementById('comp-ia-prio').textContent = ia.priorite;
+    document.getElementById('comp-res-prio').innerHTML =
+      tech_priorite === ia.priorite
+        ? '<span class="tag is-success">Identique</span>'
+        : '<span class="tag is-warning">Différente</span>';
+
+    // Détails structurés de l'IA
+    document.getElementById('ia-justification').textContent = ia.justification;
+    document.getElementById('ia-causes').innerHTML = ia.causes.map((c) => `<li>${c}</li>`).join('');
+    document.getElementById('ia-verifications').innerHTML = ia.verifications.map((v) => `<li>${v}</li>`).join('');
+
+    // Pré-sélectionner la décision finale sur le choix du technicien par défaut
+    document.getElementById('dec-categorie').value = tech_categorie;
+    document.getElementById('dec-priorite').value = tech_priorite;
+
+    document.getElementById('zone-resultat-ia').classList.remove('is-hidden');
+  } catch (err) {
+    showAlert('Erreur réseau lors de la requête vers le serveur.');
+  } finally {
+    btn.classList.remove('is-loading');
+  }
+}
+
+async function enregistrerDecisionFinale() {
+  hideAlert();
+  if (!derniereAnalyseIA) return;
+
+  const payload = {
+    titre_snapshot: derniereAnalyseIA.incident_snapshot.titre,
+    description_snapshot: derniereAnalyseIA.incident_snapshot.description,
+    equipement_snapshot: derniereAnalyseIA.incident_snapshot.equipement,
+    tech_categorie: document.getElementById('tech-categorie').value,
+    tech_priorite: document.getElementById('tech-priorite').value,
+    tech_justification: document.getElementById('tech-justification').value,
+    ia_categorie: derniereAnalyseIA.ia.categorie,
+    ia_priorite: derniereAnalyseIA.ia.priorite,
+    reponse_ia_json: derniereAnalyseIA.ia,
+    decision_categorie: document.getElementById('dec-categorie').value,
+    decision_priorite: document.getElementById('dec-priorite').value,
+    decision_justification: document.getElementById('dec-justification').value,
+    nouveau_statut: document.getElementById('dec-statut').value
+  };
+
+  const res = await fetch(`/incidents/${incidentActuel.id}/finalize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+  if (!res.ok) return showAlert(data.error);
+
+  showSuccess(data.message);
+  fermerPanneauIA();
+  chargerIncidents();
+}
+
+// ==================== HISTORIQUE DES ANALYSES ====================
+
+async function chargerHistorique() {
+  const res = await fetch('/analyses');
+  const analyses = await res.json();
+  const container = document.getElementById('liste-historique');
+  container.innerHTML = '';
+
+  if (analyses.length === 0) {
+    container.innerHTML = '<p>Aucune analyse enregistrée pour le moment.</p>';
+    return;
+  }
+
+  analyses.forEach((a) => {
+    const ia = JSON.parse(a.reponse_ia_json);
+    const accordCat = a.tech_categorie === a.ia_categorie ? 'Identique' : 'Différente';
+    const accordPrio = a.tech_priorite === a.ia_priorite ? 'Identique' : 'Différente';
+
+    container.innerHTML += `
+      <div class="box">
+        <p class="has-text-weight-bold">Incident #${a.incident_id} : ${a.titre_snapshot} <span class="tag is-light is-pulled-right">${a.date_analyse}</span></p>
+        <p class="is-size-7 mb-2"><strong>Contexte soumis :</strong> ${a.equipement_snapshot} — ${a.description_snapshot}</p>
+        <div class="columns is-size-7">
+          <div class="column">
+            <strong>Choix initial technicien :</strong> ${a.tech_categorie} / ${a.tech_priorite}<br>
+            <em>« ${a.tech_justification} »</em>
+          </div>
+          <div class="column">
+            <strong>Suggestion IA :</strong> ${a.ia_categorie} / ${a.ia_priorite} (Cat: ${accordCat}, Prio: ${accordPrio})<br>
+            <em>« ${ia.justification} »</em>
+          </div>
+          <div class="column">
+            <strong>Décision finale :</strong> ${a.decision_categorie} / ${a.decision_priorite}<br>
+            <em>« ${a.decision_justification} »</em>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+}
+
+// Initialisation
 chargerEquipements();
 chargerIncidents();

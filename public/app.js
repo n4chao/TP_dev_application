@@ -1,17 +1,22 @@
 let incidentActuel = null;
 let derniereAnalyseIA = null;
+let chartCategories = null;
+let chartAccords = null;
 
 // ==================== NAVIGATION & ALERTES ====================
 
 function switchTab(tab) {
+  document.getElementById('section-dashboard').classList.toggle('is-hidden', tab !== 'dashboard');
   document.getElementById('section-incidents').classList.toggle('is-hidden', tab !== 'incidents');
   document.getElementById('section-equipements').classList.toggle('is-hidden', tab !== 'equipements');
   document.getElementById('section-historique').classList.toggle('is-hidden', tab !== 'historique');
 
+  document.getElementById('tab-dashboard').classList.toggle('is-active', tab === 'dashboard');
   document.getElementById('tab-incidents').classList.toggle('is-active', tab === 'incidents');
   document.getElementById('tab-equipements').classList.toggle('is-active', tab === 'equipements');
   document.getElementById('tab-historique').classList.toggle('is-active', tab === 'historique');
 
+  if (tab === 'dashboard') chargerDashboard();
   if (tab === 'historique') chargerHistorique();
 }
 
@@ -33,6 +38,55 @@ function showSuccess(msg) {
 
 function hideSuccess() {
   document.getElementById('success-box').classList.add('is-hidden');
+}
+
+// ==================== TABLEAU DE BORD ====================
+
+async function chargerDashboard() {
+  const res = await fetch('/dashboard');
+  const stats = await res.json();
+
+  document.getElementById('stat-total').textContent = stats.totalIncidents;
+  document.getElementById('stat-nouveaux').textContent = stats.nouveaux;
+  document.getElementById('stat-analyse').textContent = stats.enAnalyse;
+  document.getElementById('stat-resolus').textContent = stats.resolus;
+
+  document.getElementById('stat-analyses-total').textContent = stats.totalAnalyses;
+  document.getElementById('stat-acc-cat').textContent = stats.accordCategorie;
+  document.getElementById('stat-des-cat').textContent = stats.desaccordCategorie;
+  document.getElementById('stat-acc-prio').textContent = stats.accordPriorite;
+  document.getElementById('stat-des-prio').textContent = stats.desaccordPriorite;
+
+  // Graphique 1 : Répartition par catégorie
+  const ctxCat = document.getElementById('chart-categories').getContext('2d');
+  if (chartCategories) chartCategories.destroy();
+  chartCategories = new Chart(ctxCat, {
+    type: 'bar',
+    data: {
+      labels: Object.keys(stats.parCategorie),
+      datasets: [{
+        label: 'Nombre d’incidents',
+        data: Object.values(stats.parCategorie),
+        backgroundColor: '#3273dc'
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  // Graphique 2 : Accords vs Désaccords
+  const ctxAcc = document.getElementById('chart-accords').getContext('2d');
+  if (chartAccords) chartAccords.destroy();
+  chartAccords = new Chart(ctxAcc, {
+    type: 'bar',
+    data: {
+      labels: ['Catégorie', 'Priorité'],
+      datasets: [
+        { label: 'Accords (Identique)', data: [stats.accordCategorie, stats.accordPriorite], backgroundColor: '#48c774' },
+        { label: 'Désaccords (Différente)', data: [stats.desaccordCategorie, stats.desaccordPriorite], backgroundColor: '#f14668' }
+      ]
+    },
+    options: { responsive: true }
+  });
 }
 
 // ==================== GESTION DES ÉQUIPEMENTS ====================
@@ -137,6 +191,7 @@ async function chargerIncidents() {
         <td><span class="tag is-dark">${inc.statut}</span></td>
         <td>
           <button class="button is-small is-primary" onclick='ouvrirPanneauIA(${JSON.stringify(inc)})'>Analyser IA</button>
+          <button class="button is-small is-info" onclick='exporterIncidentPDF(${JSON.stringify(inc)})'>PDF</button>
           <button class="button is-small is-warning" onclick='editerIncident(${JSON.stringify(inc)})'>Modifier</button>
           <button class="button is-small is-danger" onclick="supprimerIncident(${inc.id})">Supprimer</button>
         </td>
@@ -168,6 +223,7 @@ document.getElementById('form-incident').addEventListener('submit', async (e) =>
   if (!res.ok) return showAlert((await res.json()).error);
   resetIncidentForm();
   chargerIncidents();
+  chargerDashboard();
 });
 
 function editerIncident(inc) {
@@ -193,6 +249,75 @@ async function supprimerIncident(id) {
   const res = await fetch(`/incidents/${id}`, { method: 'DELETE' });
   if (!res.ok) return showAlert((await res.json()).error);
   chargerIncidents();
+  chargerDashboard();
+}
+
+// ==================== DÉFI B : EXPORTATION RAPPORT PDF ====================
+
+async function exporterIncidentPDF(inc) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // Récupérer la dernière analyse si disponible
+  const res = await fetch('/analyses');
+  const analyses = await res.json();
+  const analyse = analyses.find((a) => a.incident_id === inc.id);
+
+  doc.setFontSize(18);
+  doc.setTextColor(30, 58, 138);
+  doc.text(`AI INCIDENT LAB — Rapport d'incident #${inc.id}`, 14, 20);
+
+  doc.setFontSize(11);
+  doc.setTextColor(0, 0, 0);
+  let y = 35;
+
+  const lignes = [
+    `Titre : ${inc.titre}`,
+    `Date : ${inc.date}`,
+    `Équipement : ${inc.equipement_nom} (${inc.equipement_type || ''} - ${inc.equipement_os || ''})`,
+    `Catégorie actuelle : ${inc.categorie} | Priorité : ${inc.priorite} | Statut : ${inc.statut}`,
+    `Description : ${inc.description}`
+  ];
+
+  lignes.forEach((txt) => {
+    const split = doc.splitTextToSize(txt, 180);
+    doc.text(split, 14, y);
+    y += split.length * 7;
+  });
+
+  if (analyse) {
+    const ia = JSON.parse(analyse.reponse_ia_json);
+    y += 6;
+    doc.setFontSize(13);
+    doc.setTextColor(30, 58, 138);
+    doc.text(`Dernière analyse IA (${analyse.date_analyse})`, 14, y);
+    y += 8;
+
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    const detailsIA = [
+      `Choix initial technicien : ${analyse.tech_categorie} / ${analyse.tech_priorite}`,
+      `Justification initiale : ${analyse.tech_justification}`,
+      `Suggestion IA : ${analyse.ia_categorie} / ${analyse.ia_priorite}`,
+      `Justification IA : ${ia.justification}`,
+      `Causes possibles : ${ia.causes.join(' ; ')}`,
+      `Vérifications recommandées : ${ia.verifications.join(' ; ')}`,
+      `DÉCISION FINALE : ${analyse.decision_categorie} / ${analyse.decision_priorite}`,
+      `Justification finale : ${analyse.decision_justification}`
+    ];
+
+    detailsIA.forEach((txt) => {
+      const split = doc.splitTextToSize(txt, 180);
+      doc.text(split, 14, y);
+      y += split.length * 6 + 2;
+    });
+  } else {
+    y += 6;
+    doc.setFontSize(10);
+    doc.text('Aucune analyse IA enregistrée pour cet incident.', 14, y);
+  }
+
+  doc.save(`rapport_incident_${inc.id}.pdf`);
 }
 
 // ==================== ANALYSE IA & COMPARAISON ====================
@@ -206,7 +331,6 @@ function ouvrirPanneauIA(inc) {
   document.getElementById('ia-incident-titre').textContent = `Fiche de l'incident #${inc.id} : ${inc.titre}`;
   document.getElementById('ia-incident-desc').textContent = `Équipement : ${inc.equipement_nom} | Description : ${inc.description}`;
 
-  // Pré-remplir avec les valeurs actuelles de l'incident, mais laisser la justification à saisir
   document.getElementById('tech-categorie').value = inc.categorie;
   document.getElementById('tech-priorite').value = inc.priorite;
   document.getElementById('tech-justification').value = '';
@@ -238,14 +362,11 @@ async function demanderAnalyseIA() {
     });
 
     const data = await res.json();
-    if (!res.ok) {
-      return showAlert(data.error);
-    }
+    if (!res.ok) return showAlert(data.error);
 
     derniereAnalyseIA = data;
     const ia = data.ia;
 
-    // Tableau comparatif
     document.getElementById('comp-tech-cat').textContent = tech_categorie;
     document.getElementById('comp-ia-cat').textContent = ia.categorie;
     document.getElementById('comp-res-cat').innerHTML =
@@ -260,12 +381,10 @@ async function demanderAnalyseIA() {
         ? '<span class="tag is-success">Identique</span>'
         : '<span class="tag is-warning">Différente</span>';
 
-    // Détails structurés de l'IA
     document.getElementById('ia-justification').textContent = ia.justification;
     document.getElementById('ia-causes').innerHTML = ia.causes.map((c) => `<li>${c}</li>`).join('');
     document.getElementById('ia-verifications').innerHTML = ia.verifications.map((v) => `<li>${v}</li>`).join('');
 
-    // Pré-sélectionner la décision finale sur le choix du technicien par défaut
     document.getElementById('dec-categorie').value = tech_categorie;
     document.getElementById('dec-priorite').value = tech_priorite;
 
@@ -309,6 +428,7 @@ async function enregistrerDecisionFinale() {
   showSuccess(data.message);
   fermerPanneauIA();
   chargerIncidents();
+  chargerDashboard();
 }
 
 // ==================== HISTORIQUE DES ANALYSES ====================
@@ -331,7 +451,10 @@ async function chargerHistorique() {
 
     container.innerHTML += `
       <div class="box">
-        <p class="has-text-weight-bold">Incident #${a.incident_id} : ${a.titre_snapshot} <span class="tag is-light is-pulled-right">${a.date_analyse}</span></p>
+        <p class="has-text-weight-bold">
+          Incident #${a.incident_id} : ${a.titre_snapshot}
+          <span class="tag is-light is-pulled-right">${a.date_analyse}</span>
+        </p>
         <p class="is-size-7 mb-2"><strong>Contexte soumis :</strong> ${a.equipement_snapshot} — ${a.description_snapshot}</p>
         <div class="columns is-size-7">
           <div class="column">
@@ -353,5 +476,6 @@ async function chargerHistorique() {
 }
 
 // Initialisation
+chargerDashboard();
 chargerEquipements();
 chargerIncidents();

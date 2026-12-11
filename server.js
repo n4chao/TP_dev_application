@@ -322,6 +322,56 @@ app.get('/analyses', async (req, res) => {
   }
 });
 
+// ==================== ROUTE TABLEAU DE BORD ====================
+
+app.get('/dashboard', async (req, res) => {
+  try {
+    const incidents = await db('incidents').select('*');
+    const analyses = await db('analyses').select('*');
+
+    const totalIncidents = incidents.length;
+    const nouveaux = incidents.filter((i) => i.statut === 'NOUVEAU').length;
+    const enAnalyse = incidents.filter((i) => i.statut === 'EN ANALYSE').length;
+    const resolus = incidents.filter((i) => i.statut === 'RÉSOLU').length;
+
+    // Répartition par catégorie
+    const parCategorie = {};
+    CATEGORIES_VALIDES.forEach((cat) => {
+      parCategorie[cat] = incidents.filter((i) => i.categorie === cat).length;
+    });
+
+    // Accords et désaccords technicien vs IA (uniquement sur les analyses enregistrées)
+    const totalAnalyses = analyses.length;
+    let accordCategorie = 0;
+    let desaccordCategorie = 0;
+    let accordPriorite = 0;
+    let desaccordPriorite = 0;
+
+    analyses.forEach((a) => {
+      if (a.tech_categorie === a.ia_categorie) accordCategorie++;
+      else desaccordCategorie++;
+
+      if (a.tech_priorite === a.ia_priorite) accordPriorite++;
+      else desaccordPriorite++;
+    });
+
+    res.json({
+      totalIncidents,
+      nouveaux,
+      enAnalyse,
+      resolus,
+      parCategorie,
+      totalAnalyses,
+      accordCategorie,
+      desaccordCategorie,
+      accordPriorite,
+      desaccordPriorite
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors du calcul des statistiques du tableau de bord.' });
+  }
+});
+
 app.listen(3000, () => {
   console.log('Serveur démarré sur http://localhost:3000');
 });

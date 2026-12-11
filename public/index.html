@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Incident Lab</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
   <section class="section">
@@ -24,14 +26,81 @@
       <!-- Onglets -->
       <div class="tabs is-boxed">
         <ul>
-          <li class="is-active" id="tab-incidents"><a onclick="switchTab('incidents')">Gestion des Incidents</a></li>
+          <li class="is-active" id="tab-dashboard"><a onclick="switchTab('dashboard')">Tableau de bord</a></li>
+          <li id="tab-incidents"><a onclick="switchTab('incidents')">Gestion des Incidents</a></li>
           <li id="tab-equipements"><a onclick="switchTab('equipements')">Gestion des Équipements</a></li>
           <li id="tab-historique"><a onclick="switchTab('historique')">Historique des Analyses IA</a></li>
         </ul>
       </div>
 
+      <!-- ==================== SECTION TABLEAU DE BORD ==================== -->
+      <div id="section-dashboard">
+        <div class="columns is-multiline">
+          <div class="column is-3">
+            <div class="box has-text-centered">
+              <p class="heading">Total Incidents</p>
+              <p class="title" id="stat-total">0</p>
+            </div>
+          </div>
+          <div class="column is-3">
+            <div class="box has-text-centered">
+              <p class="heading">Nouveaux</p>
+              <p class="title has-text-info" id="stat-nouveaux">0</p>
+            </div>
+          </div>
+          <div class="column is-3">
+            <div class="box has-text-centered">
+              <p class="heading">En analyse</p>
+              <p class="title has-text-warning" id="stat-analyse">0</p>
+            </div>
+          </div>
+          <div class="column is-3">
+            <div class="box has-text-centered">
+              <p class="heading">Résolus</p>
+              <p class="title has-text-success" id="stat-resolus">0</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="columns">
+          <div class="column is-6">
+            <div class="box">
+              <h2 class="subtitle">Répartition des incidents par catégorie</h2>
+              <canvas id="chart-categories"></canvas>
+            </div>
+          </div>
+          <div class="column is-6">
+            <div class="box">
+              <h2 class="subtitle">Accords Technicien vs IA (<span id="stat-analyses-total">0</span> analyses)</h2>
+              <table class="table is-fullwidth is-bordered">
+                <thead>
+                  <tr>
+                    <th>Indicateur</th>
+                    <th>Accords (Identique)</th>
+                    <th>Désaccords (Différente)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Catégorie</strong></td>
+                    <td class="has-text-success has-text-weight-bold" id="stat-acc-cat">0</td>
+                    <td class="has-text-danger has-text-weight-bold" id="stat-des-cat">0</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Priorité</strong></td>
+                    <td class="has-text-success has-text-weight-bold" id="stat-acc-prio">0</td>
+                    <td class="has-text-danger has-text-weight-bold" id="stat-des-prio">0</td>
+                  </tr>
+                </tbody>
+              </table>
+              <canvas id="chart-accords"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- ==================== SECTION INCIDENTS ==================== -->
-      <div id="section-incidents">
+      <div id="section-incidents" class="is-hidden">
         <div class="box">
           <h2 class="subtitle" id="form-incident-title">Ajouter un incident</h2>
           <form id="form-incident">
@@ -202,7 +271,6 @@
           <!-- ÉTAPE 2 : Résultat IA, Comparaison & Décision Finale -->
           <div id="zone-resultat-ia" class="is-hidden">
             <div class="columns">
-              <!-- Colonne Gauche : Suggestion IA + Tableau Comparatif -->
               <div class="column is-7">
                 <div class="box">
                   <h3 class="subtitle is-5">2. Comparaison : Technicien vs Suggestion IA</h3>
@@ -241,7 +309,6 @@
                 </div>
               </div>
 
-              <!-- Colonne Droite : Décision finale -->
               <div class="column is-5">
                 <div class="box">
                   <h3 class="subtitle is-5">3. Décision finale</h3>
@@ -334,7 +401,7 @@
       <!-- ==================== SECTION HISTORIQUE ANALYSES ==================== -->
       <div id="section-historique" class="is-hidden">
         <div class="box">
-          <h2 class="subtitle">Historique des analyses IA (instantanés conservés)</h2>
+          <h2 class="subtitle">Historique des analyses IA (instantanés conservés & Export PDF)</h2>
           <div id="liste-historique"></div>
         </div>
       </div>
